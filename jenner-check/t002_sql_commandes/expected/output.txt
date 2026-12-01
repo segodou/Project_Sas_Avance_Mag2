@@ -1,0 +1,47 @@
+                                                   The Jenner System               06:36 Tuesday, December 1, 2026     1
+
+                                   nombre
+                                       de
+state_groupe  loyalty_card_type   clients
+-----------------------------------------
+Groupe3       silver                   12
+Groupe3       basic                     9
+Groupe3       premium                   6
+Groupe2       premium                   4
+Groupe2       silver                    3
+Groupe1       silver                    2
+Groupe1       premium                   2
+Groupe2       basic                     1
+                                                   The Jenner System               06:36 Tuesday, December 1, 2026     2
+
+                                   nombre de      nombre de
+customer_state  loyalty_card_type  commandes  consommateurs
+-----------------------------------------------------------
+RJ              basic                      3              3
+                                                   The Jenner System               06:36 Tuesday, December 1, 2026     3
+
+                                                            Nombre de
+product_category_name_english             product_weight_g  commandes
+---------------------------------------------------------------------
+                                                   The Jenner System               06:36 Tuesday, December 1, 2026     4
+
+loyalty_card_type  NB_commandes  CA_total    CA_min    CA_moy    CA_max    CA_sdt
+---------------------------------------------------------------------------------
+basic                        10   1190.88     47.59   119.088    282.21   72.4916
+premium                      12   1152.24      0.81  82.30286    335.48  93.05671
+silver                       17   2066.43     16.53  121.5547    315.75  75.24487
+                                                   The Jenner System               06:36 Tuesday, December 1, 2026     5
+
+customer_state  CA_total  NB_commandes  NB_clients  NB_produits  Panier_moyen    NB_uvc
+---------------------------------------------------------------------------------------
+SP               2237.58            20          20           21       111.879      1.05
+GO                760.52             2           2            4        380.26         2
+RJ                558.56             3           3            4      186.1867  1.333333
+SC                405.21             2           2            2       202.605         1
+MA                315.75             1           1            1        315.75         1
+MG                198.88             3           3            3      66.29333         1
+PR                179.46             3           3            4         59.82  1.333333
+RS                162.47             2           2            2        81.235         1
+ES                 69.12             1           1            1         69.12         1
+BA                 67.05             1           1            1         67.05         1
+PA                 54.62             1           1            1         54.62         1

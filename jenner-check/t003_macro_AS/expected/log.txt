@@ -1,0 +1,84 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* Création d'un jeu de données avec une variable aléatoire */
+5          data work.customers;
+6            do obs = 1 to 10000;
+7              i = ranuni(0);
+8              output;
+9            end;
+10         run;
+NOTE: DATA WORK.CUSTOMERS
+
+
+NOTE: The data set WORK.CUSTOMERS has 1000 observations and 2 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+11         /* Trie des observations par la variable aléatoire */
+12         proc sort data=work.customers;
+13           by i;
+14         run;
+NOTE: PROC SORT data=WORK.CUSTOMERS
+
+NOTE: There were 100 observations read from the data set WORK.CUSTOMERS.
+NOTE: The data set WORK.CUSTOMERS has 100 observations and 2 variables.
+NOTE: PROC SORT statement used.
+15         /* Création d'un échantillon avec la taille spécifiée soit 5000 */
+16         data work.AS1_sample;
+17           set work.customers (obs=5000);
+18         run;
+NOTE: DATA WORK.AS1_SAMPLE
+
+
+NOTE: There were 100 observations read from the data set WORK.CUSTOMERS.
+NOTE: The data set WORK.AS1_SAMPLE has 100 observations and 2 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+19
+20         %macro AS(input_table=, output_table=, sample_rate=);
+21            proc sql noprint;
+22               select count(*) into :total_obs from &input_table.;
+23            quit;
+24            %let sample_size = %sysevalf((&sample_rate./100)*&total_obs.);
+25            data &input_table;
+26               do obs=1 to 10000;
+27                  i = ranuni(0);
+28                  output;
+29               end;
+30            run;
+31            proc sort data=&input_table.;
+32               by i;
+33            run;
+34            data &output_table.;
+35               set &input_table. (obs=%sysevalf(&sample_size.));
+36            run;
+37         %mend AS;
+38
+39         /* Testons la macro %AS */
+40         %AS(input_table=work.customers, output_table=work.AS4_sample, sample_rate=20);
+NOTE: PROC SQL 
+
+NOTE: PROC SQL statement used.
+NOTE: DATA WORK.CUSTOMERS
+
+
+NOTE: The data set WORK.CUSTOMERS has 1000 observations and 2 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC SORT data=WORK.CUSTOMERS
+
+NOTE: There were 100 observations read from the data set WORK.CUSTOMERS.
+NOTE: The data set WORK.CUSTOMERS has 100 observations and 2 variables.
+NOTE: PROC SORT statement used.
+NOTE: DATA WORK.AS4_SAMPLE
+
+
+NOTE: There were 20 observations read from the data set WORK.CUSTOMERS.
+NOTE: The data set WORK.AS4_SAMPLE has 20 observations and 2 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
