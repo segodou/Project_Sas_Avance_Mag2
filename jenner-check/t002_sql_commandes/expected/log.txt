@@ -1,0 +1,227 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* sample rows of the project's six .txt files, standing in for the %file_import steps */
+5          data customers;
+6            infile datalines dlm='09'x dsd truncover;
+7            input customer_id :$32. customer_unique_id :$32. customer_zip_code customer_city :$40. customer_state :$2.
+8                  card_date_subscription :yymmdd10. loyalty_card_type :$10. cancellation cancellation_date :yymmdd10.;
+9            format card_date_subscription cancellation_date yymmdd10.;
+10         datalines;
+50         ;
+51         run;
+NOTE: DATA WORK.CUSTOMERS
+
+NOTE: Processing inline DATALINES (39 lines)
+
+NOTE: The data set WORK.CUSTOMERS has 39 observations and 9 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+52
+53         data orders;
+54           infile datalines dlm='09'x dsd truncover;
+55           input order_id :$32. customer_id :$32. order_status :$12. order_purchase_date :anydtdtm19.;
+56           format order_purchase_date datetime20.;
+57         datalines;
+97         ;
+98         run;
+NOTE: DATA WORK.ORDERS
+
+NOTE: Processing inline DATALINES (39 lines)
+
+NOTE: The data set WORK.ORDERS has 39 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+99
+100        data order_payments;
+101          infile datalines dlm='09'x dsd truncover;
+102          input order_id :$32. payment_sequential payment_type :$20. payment_installments payment_value;
+103        datalines;
+145        ;
+146        run;
+NOTE: DATA WORK.ORDER_PAYMENTS
+
+NOTE: Processing inline DATALINES (41 lines)
+
+NOTE: The data set WORK.ORDER_PAYMENTS has 41 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+147
+148        data order_items;
+149          infile datalines dlm='09'x dsd truncover;
+150          input order_id :$32. order_item_id product_id :$32. seller_id :$32. shipping_limit_date :$20. price freight_value;
+151        datalines;
+194        ;
+195        run;
+NOTE: DATA WORK.ORDER_ITEMS
+
+NOTE: Processing inline DATALINES (42 lines)
+
+NOTE: The data set WORK.ORDER_ITEMS has 42 observations and 7 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+196
+197        data products;
+198          infile datalines dlm='09'x dsd truncover;
+199          input product_id :$32. product_category_name :$40. product_name_lenght product_description_lenght product_photos_qty product_weight_g product_length_cm product_height_cm product_width_cm;
+200        datalines;
+243        ;
+244        run;
+NOTE: DATA WORK.PRODUCTS
+
+NOTE: Processing inline DATALINES (42 lines)
+
+NOTE: The data set WORK.PRODUCTS has 42 observations and 9 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+245
+246        data products_translation;
+247          infile datalines dlm='09'x dsd truncover;
+248          input product_category_name :$40. product_category_name_english :$40.;
+249        datalines;
+321        ;
+322        run;
+NOTE: DATA WORK.PRODUCTS_TRANSLATION
+
+NOTE: Processing inline DATALINES (71 lines)
+
+NOTE: The data set WORK.PRODUCTS_TRANSLATION has 71 observations and 2 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+323
+324        data WORK.customers1;
+325        	set customers;
+326        	attrib anciennete label="anciennete";
+327        	anciennete = intck('month', card_date_subscription, cancellation_date);
+328        	attrib state_groupe label="state_groupe";
+329        	select (substr(customer_state, 1, 1));
+330              when ('A', 'B', 'C', 'D', 'E', 'F', 'G') state_groupe = 'Groupe1';
+331              when ('M', 'N', 'O', 'P', 'Q') state_groupe = 'Groupe2';
+332              when ('R', 'S', 'T', 'U', 'V') state_groupe = 'Groupe3';
+333              otherwise state_groupe = 'Other';
+334           end;
+335        run;
+NOTE: DATA WORK.CUSTOMERS1
+
+
+NOTE: There were 39 observations read from the data set WORK.CUSTOMERS.
+NOTE: The data set WORK.CUSTOMERS1 has 39 observations and 11 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+336
+337        Proc sql;
+338        	Select state_groupe, loyalty_card_type, COUNT(customer_id)
+339        	as total LABEL = "nombre de clients"
+340        	from customers1
+341        	group by state_groupe, loyalty_card_type
+342        	order by total desc;
+343        quit;
+NOTE: PROC SQL 
+
+NOTE: PROC SQL statement used.
+344
+345        /*
+346        2- En partant de la requête précédente, écrivez la requête qui permet d’obtenir le nombre de
+347        commandes qui ont été passées au mois de juin 2017. Précisez également dans la même
+348        requête par combien de clients ont-elles été passées. Affichez les résultats par état du
+349        consommateur et type de carte de fidélité. Ordonnez les résultats dans l’ordre décroissant
+350        suivant le nombre de clients.
+351        */
+352
+353        proc sql;
+354        	Select
+355        	Distinct(c.customer_state), c.loyalty_card_type,
+356        	count(o.order_id) as t1 LABEL="nombre de commandes",
+357        	count(o.customer_id) as t2 LABEL="nombre de consommateurs"
+358        	from customers as c join orders as o
+359        	on c.customer_id = o.customer_id
+360        	group by c.customer_state, c.loyalty_card_type
+361        	having MONTH(DATEPART(o.order_purchase_date))=6
+362        	and YEAR(DATEPART(o.order_purchase_date))=2017
+363        	order by t1 desc
+364        	;
+365        quit;
+NOTE: PROC SQL 
+
+NOTE: The query requires remerging summary statistics back with the original data.
+NOTE: PROC SQL statement used.
+366
+367
+368        /*
+369        3- Écrivez le programme SAS qui permet d’obtenir pour les produits de poids supérieur
+370        à 29000, le nombre de commandes concernés. Afficher le résultat suivant le nom
+371        des produits en anglais.
+372        */
+373
+374        proc sql;
+375        	select DISTINCT(pt.product_category_name_english), p.product_weight_g,
+376        	COUNT( o.order_id) as total LABEL="Nombre de commandes"
+377        	from products as p INNER JOIN order_items as o
+378        	on p.product_id = o.product_id INNER JOIN products_translation as pt
+379        	on p.product_category_name = pt.product_category_name
+380        	where p.product_weight_g > 29000
+381        	GROUP BY pt.product_category_name_english
+382        	ORDER BY pt.product_category_name_english;
+383        quit;
+NOTE: PROC SQL 
+
+NOTE: No rows were selected.
+NOTE: The query requires remerging summary statistics back with the original data.
+NOTE: PROC SQL statement used.
+384
+385        /*
+386        4- Par type de carte de fidélité, affichez le nombre de commandes associées,
+387        chiffre d’affaires total des commandes, le minimum, moyen et maximum et
+388        l’écart type des montants de commandes.
+389        */
+390
+391        Proc sql;
+392        	Select c.loyalty_card_type, COUNT(DISTINCT o.order_id)
+393        	as total LABEL = "NB_commandes",
+394        	SUM(op.payment_value) as cf LABEL= "CA_total",
+395        	MIN(op.payment_value) as m1 LABEL = "CA_min",
+396        	MEAN(op.payment_value) as m2 LABEL = "CA_moy",
+397        	MAX(op.payment_value) as m3 LABEL = "CA_max",
+398        	STD(op.payment_value) as SD LABEL = "CA_sdt"
+399        	from orders as o inner join customers as c
+400        	on o.customer_id = c.customer_id
+401        	inner join order_payments as op on o.order_id = op.order_id
+402        	group by c.loyalty_card_type;
+403        quit;
+NOTE: PROC SQL 
+
+NOTE: PROC SQL statement used.
+404
+405        /*
+406        5- Écrivez la requête SQL qui permet de déterminer pour chaque de État,
+407        le chiffre d’affaires total, le nombre de commandes réalisées,
+408        le panier moyen et le nombre moyen d’UVC.
+409        NB : Panier moyen = Chiffre d’affaires / nombre de commandes
+410        Nombre moyen d’UVC = Nombre total de produits / nombre de commandes
+411        */
+412        Proc sql;
+413        	Select distinct c.customer_state,
+414        	SUM(op.payment_value)  as cf LABEL= "CA_total",
+415            COUNT(DISTINCT o.order_id) AS Nb1 LABEL="NB_commandes",
+416            COUNT(Distinct c.customer_id) AS Nb2 LABEL="NB_clients",
+417        	COUNT(oi.product_id) AS Nb3 LABEL="NB_produits",
+418        	SUM(op.payment_value)/ COUNT(DISTINCT o.order_id) AS Panier_moyen,
+419           	COUNT(oi.product_id) / COUNT(DISTINCT o.order_id) AS NB_uvc
+420        	from orders as o inner join customers as c
+421        	on o.customer_id = c.customer_id
+422        	inner join order_payments as op on o.order_id = op.order_id
+423        	inner join order_items as oi on o.order_id = oi.order_id
+424        	group by c.customer_state
+425        	order by cf desc;
+426        quit;
+NOTE: PROC SQL 
+
+NOTE: PROC SQL statement used.

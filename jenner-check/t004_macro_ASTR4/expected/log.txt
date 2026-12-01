@@ -1,0 +1,159 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* 'customers' below is a 38-row sample of customers.txt, standing in for the %file_import step */
+5          data customers;
+6            infile datalines dlm='09'x dsd truncover;
+7            input customer_id :$32. customer_unique_id :$32. customer_zip_code customer_city :$40. customer_state :$2.
+8                  card_date_subscription :yymmdd10. loyalty_card_type :$10. cancellation cancellation_date :yymmdd10.;
+9            format card_date_subscription cancellation_date yymmdd10.;
+10         datalines;
+50         ;
+51         run;
+NOTE: DATA WORK.CUSTOMERS
+
+NOTE: Processing inline DATALINES (39 lines)
+
+NOTE: The data set WORK.CUSTOMERS has 39 observations and 9 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+52
+53         %macro ASTR4(input_table=, strat_var=, sample_rate=, output_table=);
+54           /* Supprimer les observations avec des valeurs manquantes pour la variable de stratification */
+55           data temp;
+56             set &input_table;
+57             where not missing(&strat_var);
+58           run;
+59           /* Collecter les valeurs de la variable de stratification et leur effectif respectif */
+60           proc sql noprint;
+61             select distinct &strat_var into :strat_vals separated by ' '
+62             from temp;
+63           quit;
+64           %let num_strat_vals = %sysfunc(countw(&strat_vals));
+65           %do i=1 %to &num_strat_vals;
+66             %let strat_val = %scan(&strat_vals, &i);
+67             /* Créer une table pour chaque strate */
+68             data strat_&strat_val;
+69               set &input_table;
+70               where &strat_var = "&strat_val";
+71             run;
+72             /* Collecter l'effectif de chaque strate dans une macro-variable */
+73             proc sql noprint;
+74               select count(*) into :obs_count
+75               from strat_&strat_val;
+76             quit;
+77             %let obs_count_&strat_val = &obs_count;
+78             /* Créer un sous-échantillon pour chaque strate */
+79             data samp_&strat_val;
+80               set strat_&strat_val;
+81               if ranuni(0) <= &sample_rate;
+82             run;
+83           %end;
+84           /* Joindre les sous-échantillons en une seule table SAS */
+85           data &output_table;
+86             set
+87           %do i=1 %to &num_strat_vals;
+88             %let strat_val = %scan(&strat_vals, &i);
+89             samp_&strat_val
+90           %end;
+91             ;
+92           run;
+93           /* Afficher les macro-variables créées */
+94           %put Les valeurs de la variable de stratification sont : &strat_vals.;
+95           %do i=1 %to &num_strat_vals;
+96             %let strat_val = %scan(&strat_vals, &i);
+97             %put &strat_val: &&obs_count_&strat_val.;
+98           %end;
+99         %mend ASTR4;
+100
+101
+102        /* Testons la macro %ASTR4 */
+103        %ASTR4(input_table=WORK.customers, strat_var=loyalty_card_type, sample_rate = 20, output_table = finaltable)
+NOTE: DATA WORK.TEMP
+
+
+NOTE: There were 39 observations read from the data set WORK.CUSTOMERS.
+      WHERE  not MISSING(loyalty_card_type);
+NOTE: The data set WORK.TEMP has 39 observations and 9 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC SQL 
+
+NOTE: PROC SQL statement used.
+NOTE: DATA WORK.STRAT_BASIC
+
+
+NOTE: There were 10 observations read from the data set WORK.CUSTOMERS.
+      WHERE loyalty_card_type='basic';
+NOTE: The data set WORK.STRAT_BASIC has 10 observations and 9 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC SQL 
+
+NOTE: PROC SQL statement used.
+NOTE: DATA WORK.SAMP_BASIC
+
+
+NOTE: There were 10 observations read from the data set WORK.STRAT_BASIC.
+NOTE: The data set WORK.SAMP_BASIC has 10 observations and 9 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.STRAT_PREMIUM
+
+
+NOTE: There were 12 observations read from the data set WORK.CUSTOMERS.
+      WHERE loyalty_card_type='premium';
+NOTE: The data set WORK.STRAT_PREMIUM has 12 observations and 9 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC SQL 
+
+NOTE: PROC SQL statement used.
+NOTE: DATA WORK.SAMP_PREMIUM
+
+
+NOTE: There were 12 observations read from the data set WORK.STRAT_PREMIUM.
+NOTE: The data set WORK.SAMP_PREMIUM has 12 observations and 9 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.STRAT_SILVER
+
+
+NOTE: There were 17 observations read from the data set WORK.CUSTOMERS.
+      WHERE loyalty_card_type='silver';
+NOTE: The data set WORK.STRAT_SILVER has 17 observations and 9 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC SQL 
+
+NOTE: PROC SQL statement used.
+NOTE: DATA WORK.SAMP_SILVER
+
+
+NOTE: There were 17 observations read from the data set WORK.STRAT_SILVER.
+NOTE: The data set WORK.SAMP_SILVER has 17 observations and 9 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.FINALTABLE
+
+
+NOTE: There were 10 observations read from the data set WORK.SAMP_BASIC.
+NOTE: There were 12 observations read from the data set WORK.SAMP_PREMIUM.
+NOTE: There were 17 observations read from the data set WORK.SAMP_SILVER.
+NOTE: The data set WORK.FINALTABLE has 39 observations and 9 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+Les valeurs de la variable de stratification sont : basic premium silver
+basic: 10
+premium: 12
+silver: 17

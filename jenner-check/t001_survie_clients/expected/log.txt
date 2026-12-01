@@ -1,0 +1,159 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* 'customers' below is a 38-row sample of customers.txt, standing in for the %file_import step */
+5          data customers;
+6            infile datalines dlm='09'x dsd truncover;
+7            input customer_id :$32. customer_unique_id :$32. customer_zip_code customer_city :$40. customer_state :$2.
+8                  card_date_subscription :yymmdd10. loyalty_card_type :$10. cancellation cancellation_date :yymmdd10.;
+9            format card_date_subscription cancellation_date yymmdd10.;
+10         datalines;
+50         ;
+51         run;
+NOTE: DATA WORK.CUSTOMERS
+
+NOTE: Processing inline DATALINES (39 lines)
+
+NOTE: The data set WORK.CUSTOMERS has 39 observations and 9 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+52
+53         data WORK.customers1;
+54         	set customers;
+55         	attrib anciennete label="anciennete";
+56         	anciennete = intck('month', card_date_subscription, cancellation_date);
+57         	attrib state_groupe label="state_groupe";
+58         	select (substr(customer_state, 1, 1));
+59               when ('A', 'B', 'C', 'D', 'E', 'F', 'G') state_groupe = 'Groupe1';
+60               when ('M', 'N', 'O', 'P', 'Q') state_groupe = 'Groupe2';
+61               when ('R', 'S', 'T', 'U', 'V') state_groupe = 'Groupe3';
+62               otherwise state_groupe = 'Other';
+63            end;
+64         run;
+NOTE: DATA WORK.CUSTOMERS1
+
+
+NOTE: There were 39 observations read from the data set WORK.CUSTOMERS.
+NOTE: The data set WORK.CUSTOMERS1 has 39 observations and 11 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+65
+66         /*- Triez la table par « customer_state » et « anciennete ».*/
+67         proc sort data=customers1;
+68            by customer_state anciennete;
+69         run;
+NOTE: PROC SORT data=WORK.CUSTOMERS1
+
+NOTE: There were 39 observations read from the data set WORK.CUSTOMERS1.
+NOTE: The data set WORK.CUSTOMERS1 has 39 observations and 11 variables.
+NOTE: PROC SORT statement used.
+70
+71         /*5)a- A l’aide d’une « étape PROC FREQ », donnez l’effectif des clients par “state_groupe” et
+72         “anciennete”. Sauvegarder le résultat dans une table nommée « customers21 ».*/
+73
+74         proc freq data=customers1;
+75            tables state_groupe*anciennete/ out=customers21(drop=percent rename=(COUNT=n_contrat)) nocol norow nopercent;
+76         run;
+NOTE: PROC FREQ
+NOTE: Output dataset WORK.CUSTOMERS21 has 27 observations and 3 variables.
+NOTE: PROC FREQ statement used.
+77
+78         /*b- A l’aide d’une « étape PROC FREQ », donnez par “state_groupe” et “anciennete” le
+79         nombre de clients ayant résilié (cancellation=1). Sauvegarder le résultat dans une table
+80         nommée « customers22 ».*/
+81
+82         proc freq data=customers1(where = (cancellation = 1));
+83           tables state_groupe * anciennete/ out=customers22(drop=percent rename=(COUNT=n_resiliation)) nocol norow nopercent;
+84         run;
+NOTE: PROC FREQ
+NOTE: Output dataset WORK.CUSTOMERS22 has 17 observations and 3 variables.
+NOTE: PROC FREQ statement used.
+85
+86         /*c- A l’aide d’une « étape PROC FREQ », donnez l’effectif total des clients par “state_groupe”.
+87         Sauvegarder le résultat dans une table nommée « customers23 »*/
+88
+89         proc freq data=customers1;
+90            tables state_groupe/ out=customers23(drop=percent rename=(COUNT=n_cohorte)) nocol norow nopercent;
+91         run;
+NOTE: PROC FREQ
+NOTE: Output dataset WORK.CUSTOMERS23 has 3 observations and 2 variables.
+NOTE: PROC FREQ statement used.
+92
+93         /* 6-
+94         a- A l’aide d’une « étape DATA / merge » créez une table « customers31 » qui fusionne les
+95         tables « customers21 » et « customers22 ». Dans cette même étape « DATA » créer une
+96         nouvelle colonne qui cumule le nombre de contrats par “state_groupe” et par
+97         “anciennete”*/
+98
+99         data customers31;
+100          merge customers22 customers21;
+101
+102          /* Création d'une nouvelle variable qui cumule le nombre de contrats */
+103          retain cum_n_contrat 0;
+104          by state_groupe anciennete;
+105          if first.state_groupe and first.anciennete then cum_n_contrat = 0;
+106          cum_n_contrat = cum_n_contrat + n_contrat;
+107        run;
+NOTE: DATA WORK.CUSTOMERS31
+
+
+NOTE: There were 17 observations read from the data set WORK.CUSTOMERS22.
+NOTE: There were 27 observations read from the data set WORK.CUSTOMERS21.
+NOTE: The data set WORK.CUSTOMERS31 has 27 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+108
+109
+110        /* b- A l’aide d’une « étape DATA / merge », créez une table « customers32 » qui fusionne les
+111        tables « customers23 » et « customers31 ». Dans la même étape DATA, par
+112        “state_groupe”, calculez :
+113        	- Créez une colonne nommée “n_risque” par le calcul suivant
+114        	n_risque = n_cohorte + n_contrat - cum_n_contrat
+115        	- Créez une colonne nommée “tx_survie” par le calcul suivant
+116        	tx_survie = LOG(1 - (n_resiliation/n_risque))
+117        	- Créer une colonne nommée “estim”, initialisée à 0 pour chaque “state_groupe” et qui
+118        	donne la somme cumulée du “tx_survie”
+119        	- Créez une colonne nommée “ estimateur_survie” qui applique la fonction
+120        	exponentielle à la colonne “estim”
+121        */
+122        data customers32;
+123          merge customers31 customers23;
+124
+125          /* Calcul des colonnes demandées */
+126          retain estim 0;
+127          by state_groupe;
+128          n_risque = n_cohorte + n_contrat - cum_n_contrat;
+129          if n_resiliation ne . then do;
+130            tx_survie = log(1 - (n_resiliation/n_risque));
+131          end;
+132          else do;
+133            tx_survie = 0;
+134          end;
+135          estim = estim + tx_survie;
+136          estimateur_survie = exp(estim);
+137          keep state_groupe anciennete n_resiliation n_contrat cum_n_contrat n_cohorte n_risque tx_survie estim estimateur_survie;
+138        run;
+NOTE: DATA WORK.CUSTOMERS32
+
+NOTE: Invalid argument to function LOG(0) at line 130 column 17.
+state_groupe=Groupe3 anciennete=31 n_resiliation=2 n_contrat=2 cum_n_contrat=27 n_cohorte=27 estim=. n_risque=2
+tx_survie=. estimateur_survie=. FIRST.state_groupe=0 LAST.state_groupe=1 _ERROR_=1 _N_=27
+NOTE: Missing values were generated as a result of performing an operation on missing values.
+      Each place is given by: (Number of times) at (Line):(Column).
+      1 at 135:17
+NOTE: Mathematical operations could not be performed at the following
+      places. The results of the operations have been set to missing
+      values.
+      Each place is given by: (Number of times) at (Line):(Column).
+      1 at 130:17
+
+NOTE: There were 27 observations read from the data set WORK.CUSTOMERS31.
+NOTE: There were 3 observations read from the data set WORK.CUSTOMERS23.
+NOTE: The data set WORK.CUSTOMERS32 has 27 observations and 10 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds

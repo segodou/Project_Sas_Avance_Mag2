@@ -1,0 +1,7 @@
+{
+  "bundle": "t004_macro_ASTR4",
+  "source_file": "Projet_SAS_MAG2.sas",
+  "source_blob_sha": "c5a2785f923c7191e44cb219ca2452a042e008e6",
+  "source_commit": "72d929fcbb8ba39a0a555f229c0de164d9ade430",
+  "notes": "Stratified sampling macro %ASTR4 with its call on loyalty_card_type; 39 sampled customers rows replace the imported customers.txt."
+}
